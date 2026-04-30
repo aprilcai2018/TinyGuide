@@ -1,0 +1,2089 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>TinyGuide — NHS-guided support for parents of newborns</title>
+<meta name="description" content="TinyGuide: a guided yes/no decision-support tool for parents of newborns, built around NHS guidance. Walk through your baby's symptom and get clear next steps with direct NHS links." />
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --ink: #2a2f38;
+    --ink-soft: #5a6573;
+    --line: #e3e8ef;
+    --bar: #cfe6f5;
+    --bar-strong: #b6d6ec;
+    --bar-ink: #2a2f38;
+    --brand: #2a6fb5;
+    --brand-soft: #e8f1fa;
+    --green: #1f7a4d;
+    --green-soft: #e6f4ec;
+    --amber: #b46a00;
+    --amber-soft: #fff5e6;
+    --amber-line: #f6dcb0;
+    --red: #b00020;
+    --red-soft: #fde7eb;
+    --shadow: 0 1px 2px rgba(12,27,42,.04), 0 8px 24px rgba(12,27,42,.06);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--brand); }
+  button { font: inherit; cursor: pointer; }
+
+  /* ---------- Top bar (combined header + nav) ---------- */
+  .topbar {
+    background: var(--bar);
+    color: var(--bar-ink);
+    border-bottom: 1px solid var(--bar-strong);
+  }
+  .topbar-inner {
+    max-width: 980px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; padding: 10px 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    text-decoration: none; color: inherit;
+  }
+  .brand .brand-logo {
+    width: 44px; height: 44px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #ffffff;
+    border-radius: 10px;
+    overflow: hidden;
+    flex: 0 0 44px;
+    box-shadow: 0 1px 2px rgba(20,40,70,.08);
+  }
+  .brand .brand-logo img {
+    width: 100%; height: 100%; display: block;
+    object-fit: contain;
+    transform: scale(1.2);
+    transform-origin: center 55%;
+  }
+  .brand .brand-logo svg { width: 100%; height: 100%; display: block; padding: 2px; }
+  .brand .brand-logo img + svg { display: none; }
+  .brand .brand-logo img.failed { display: none; }
+  .brand .brand-logo img.failed + svg { display: block; }
+  .brand .brand-name {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 700; font-size: 1.25rem; letter-spacing: -.01em;
+    color: var(--bar-ink); line-height: 1.1;
+  }
+  .brand .brand-tag {
+    display: block; font-weight: 400; font-size: .72rem;
+    color: #4a525e; margin-top: 2px; letter-spacing: 0;
+  }
+  .topnav { display: flex; gap: 4px; flex-wrap: wrap; }
+  .topnav button {
+    border: 0; background: transparent; padding: 8px 14px;
+    border-radius: 999px; color: var(--bar-ink);
+    font-family: inherit; font-weight: 600; font-size: .92rem;
+    cursor: pointer;
+  }
+  .topnav button:hover { background: rgba(255,255,255,.55); }
+  .topnav button[aria-selected="true"] {
+    background: #ffffff; color: #1f4866;
+    box-shadow: 0 1px 3px rgba(20,40,70,.08);
+  }
+  @media (max-width: 480px) {
+    .brand .brand-tag { display: none; }
+    .topnav button { padding: 7px 11px; font-size: .85rem; }
+  }
+
+  /* ---------- Disclaimer (thinner, pale orange) ---------- */
+  .alert-bar {
+    background: var(--amber-soft);
+    color: #6e4a00;
+    border-bottom: 1px solid var(--amber-line);
+    font-size: .82rem;
+  }
+  .alert-bar-inner { max-width: 980px; margin: 0 auto; padding: 6px 16px; }
+  .alert-bar strong { color: #4a2f00; }
+
+  /* ---------- Content shell ---------- */
+  .app { max-width: 820px; margin: 0 auto; padding: 18px 16px 96px; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .card p { margin: 0 0 8px; color: var(--ink-soft); }
+
+  /* Search */
+  .search-row { display: flex; gap: 8px; }
+  .search-row input {
+    flex: 1; padding: 12px 14px; font-size: 1rem;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: #fff; color: var(--ink);
+  }
+  .search-row input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .search-row button {
+    padding: 0 16px; border: 0; background: var(--brand); color: #fff;
+    border-radius: 12px; font-weight: 600;
+  }
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 6px 10px; border-radius: 999px; font-size: .82rem;
+  }
+  .chip:hover { background: var(--brand-soft); border-color: #cfdcef; }
+
+  /* Category sections — collapsible highlighted bars */
+  details.category-block { margin-bottom: 12px; border: 0; }
+  details.category-block > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    background: var(--brand-soft);
+    color: var(--ink);
+    border: 1px solid #cfdcef;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: -.005em;
+    user-select: none;
+    transition: background .15s ease;
+  }
+  details.category-block > summary::-webkit-details-marker { display: none; }
+  details.category-block > summary::marker { content: ""; }
+  details.category-block > summary:hover { background: #d8e6f6; }
+  details.category-block > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .category-head .cat-icon {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: #ffffff; color: var(--brand);
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 28px;
+  }
+  .category-head .cat-icon svg { width: 18px; height: 18px; }
+  .category-head .cat-name { flex: 1; }
+  .category-head .cat-count {
+    font-size: .78rem; font-weight: 600; color: var(--brand);
+    background: #ffffff; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid #cfdcef;
+  }
+  .category-head .cat-chevron {
+    width: 12px; height: 12px;
+    border: 2px solid var(--brand);
+    border-top: 0; border-left: 0;
+    transform: rotate(45deg);
+    margin-left: 2px;
+    transition: transform .2s ease;
+  }
+  details[open].category-block > summary .cat-chevron { transform: rotate(-135deg); }
+  details.category-block > .topic-grid { margin: 10px 4px 6px; }
+  .topic-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (min-width: 540px) { .topic-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 720px) { .topic-grid { grid-template-columns: repeat(4, 1fr); } }
+  .topic-card {
+    background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px; text-align: left;
+    cursor: pointer; transition: transform .05s ease;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .topic-card:hover { background: var(--brand-soft); border-color: #cfdcef; }
+  .topic-card:active { transform: scale(.99); }
+  .topic-icon {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--brand-soft); color: var(--brand);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .topic-icon svg { width: 18px; height: 18px; }
+  .topic-name { font-weight: 600; font-size: .88rem; line-height: 1.3; }
+
+  /* Topic detail */
+  .severity {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 12px 14px; border-radius: 12px; margin: 10px 0;
+    border: 1px solid;
+  }
+  .sev-icon {
+    flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; color: #fff;
+  }
+  .sev-icon svg { width: 16px; height: 16px; }
+  .sev-body { flex: 1; }
+  .sev-body h3 { margin: 0 0 4px; font-size: .95rem; }
+  .sev-body p, .sev-body ul { margin: 0; color: var(--ink); }
+  .sev-body ul { padding-left: 20px; margin-top: 4px; }
+  .sev-green { background: var(--green-soft); border-color: #bfe2cf; }
+  .sev-green .sev-icon { background: var(--green); }
+  .sev-amber { background: var(--amber-soft); border-color: #f1d9a8; }
+  .sev-amber .sev-icon { background: var(--amber); }
+  .sev-red { background: var(--red-soft); border-color: #f1c0cb; }
+  .sev-red .sev-icon { background: var(--red); }
+
+  .source {
+    font-size: .82rem; color: var(--ink-soft);
+    margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line);
+  }
+  .source a { word-break: break-word; }
+
+  /* Triage */
+  .triage-q {
+    background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px; margin-bottom: 10px;
+  }
+  .triage-q h3 { margin: 0 0 10px; font-size: 1rem; }
+  .triage-options { display: flex; gap: 8px; flex-wrap: wrap; }
+  .triage-options button {
+    flex: 1; min-width: 100px;
+    padding: 10px 12px; border: 1px solid var(--line);
+    background: #fff; color: var(--ink); border-radius: 10px;
+    font-weight: 600;
+  }
+  .triage-options button.yes { color: var(--red); border-color: #f1c0cb; }
+  .triage-options button.no  { color: var(--green); border-color: #bfe2cf; }
+  .triage-options button:hover { background: var(--brand-soft); }
+
+  .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btn-primary, .btn-secondary {
+    padding: 10px 14px; border-radius: 10px; border: 1px solid var(--brand);
+    background: var(--brand); color: #fff; font-weight: 600;
+  }
+  .btn-secondary { background: #fff; color: var(--brand); }
+
+  footer.app-footer {
+    margin-top: 28px; padding-top: 14px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-soft); font-size: .8rem; text-align: center;
+  }
+
+  .hidden { display: none !important; }
+  .small { font-size: .82rem; color: var(--ink-soft); }
+  .pill {
+    display: inline-block; font-size: .72rem; padding: 2px 8px;
+    border-radius: 999px; background: var(--brand-soft); color: var(--brand);
+    font-weight: 600; margin-right: 6px;
+  }
+  .back-btn {
+    background: transparent; border: 0; color: var(--brand);
+    padding: 6px 0; font-weight: 600;
+  }
+  .topic-filter {
+    width: 100%; padding: 10px 12px; font-size: .95rem;
+    border: 1px solid var(--line); border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  /* Walker (per-symptom yes/no journey) */
+  .walker-progress {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px; gap: 10px;
+  }
+  .walker-progress .bar {
+    flex: 1; height: 6px; background: var(--line); border-radius: 999px; overflow: hidden;
+  }
+  .walker-progress .bar > span {
+    display: block; height: 100%; background: var(--brand);
+    transition: width .25s ease;
+  }
+  .walker-progress .step-label { font-size: .8rem; color: var(--ink-soft); white-space: nowrap; }
+  .walker-q h3 { font-size: 1.05rem; line-height: 1.4; margin: 6px 0 12px; }
+  .walker-actions { display: flex; gap: 10px; }
+  .walker-actions button {
+    flex: 1; padding: 14px 16px; border-radius: 12px; font-weight: 700;
+    border: 1px solid var(--line); background: #fff; font-size: 1rem;
+  }
+  .walker-actions .yes { color: var(--red); border-color: #f1c0cb; background: #fff7f9; }
+  .walker-actions .no  { color: var(--green); border-color: #bfe2cf; background: #f5fbf7; }
+  .walker-actions button:hover { filter: brightness(.97); }
+  .walker-meta { color: var(--ink-soft); font-size: .82rem; margin-top: 8px; }
+  .nhs-link {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin-top: 8px; padding: 12px 16px;
+    background: var(--brand); color: #fff !important; text-decoration: none;
+    border-radius: 12px; font-weight: 700;
+  }
+  .nhs-link:hover { filter: brightness(1.05); }
+  .nhs-link::after { content: "↗"; font-weight: 400; }
+  .outcome-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar" role="banner">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">
+        <!-- Logo file in the project folder; falls back to the SVG below if missing. -->
+        <img src="NoteGPT_Image_20260430195624.png" alt="" onerror="this.classList.add('failed')" />
+        <!-- TinyGuide logo fallback: sleeping baby on leaves with heart -->
+        <svg viewBox="0 0 130 90" xmlns="http://www.w3.org/2000/svg"
+             fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
+          <!-- Heart, top right -->
+          <path d="M92 8 c-3,-4 -10,-4 -11,2 c-1,6 6,12 11,15 c5,-3 12,-9 11,-15 c-1,-6 -8,-6 -11,-2 z" stroke="#f4a8c4"/>
+          <!-- Baby head -->
+          <circle cx="36" cy="38" r="18" stroke="#a8cce0"/>
+          <!-- Hair swirl -->
+          <path d="M28 26 c2,-2 5,-2 6,0 c1,2 -1,4 -3,3 c-1,-1 0,-2 1,-2" stroke="#a8cce0" stroke-width="1.8"/>
+          <!-- Closed eye + cheek/lashes (3 crescents) -->
+          <path d="M30 40 q3,3 6,0" stroke="#a8cce0" stroke-width="1.8"/>
+          <path d="M33 46 q3,3 6,0" stroke="#a8cce0" stroke-width="1.8"/>
+          <path d="M36 52 q3,3 6,0" stroke="#a8cce0" stroke-width="1.8"/>
+          <!-- Ear -->
+          <path d="M52 35 c2,1 3,4 1,7" stroke="#a8cce0" stroke-width="1.8"/>
+          <!-- Body curl: neck → up over the back/bum → down → tucked legs -->
+          <path d="M53 47 C 65,42  85,46  100,60
+                          C 110,68  117,68  122,64
+                          C 122,76  110,80  92,76
+                          C 70,72  55,76  44,73"
+                stroke="#a8cce0"/>
+          <!-- Front arm/hand under chin -->
+          <path d="M30 60 C 28,68  38,72  45,68 C 49,66  50,62  47,60" stroke="#a8cce0"/>
+          <path d="M42 68 q2,2 4,1" stroke="#a8cce0" stroke-width="1.6"/>
+          <!-- Left leaf -->
+          <path d="M5 72 C 25,58  45,68  60,80 C 40,86  18,84  5,72 Z" stroke="#92d28a"/>
+          <!-- Right leaf -->
+          <path d="M125 72 C 105,58  85,68  70,80 C 90,86  112,84  125,72 Z" stroke="#92d28a"/>
+        </svg>
+      </span>
+      <span>
+        <span class="brand-name">TinyGuide</span>
+        <span class="brand-tag">Newborn symptoms support, based on NHS guides</span>
+      </span>
+    </div>
+    <nav class="topnav" role="tablist" aria-label="Sections">
+      <button role="tab" aria-selected="true"  data-tab="topics" id="tab-topics">Topics</button>
+      <button role="tab" aria-selected="false" data-tab="triage" id="tab-triage">Red flags</button>
+      <button role="tab" aria-selected="false" data-tab="ask"    id="tab-ask">Ask</button>
+    </nav>
+  </div>
+</header>
+
+<div class="alert-bar" role="note">
+  <div class="alert-bar-inner">
+    <strong>Important:</strong> This tool offers general guidance only and does not replace professional medical advice. If your baby looks seriously unwell, trust your instinct — call <strong>999</strong> or go to A&amp;E.
+  </div>
+</div>
+
+<div class="app" role="main">
+
+  <section class="panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask">
+    <div class="card">
+      <h2>What are you seeing?</h2>
+      <p class="small">Type a symptom and we'll walk you through a few quick yes/no questions. At the end you'll get clear advice and a direct NHS link.</p>
+      <div class="search-row">
+        <input id="askInput" type="text" placeholder="e.g. is yellow skin normal?" aria-label="Ask a question" autocomplete="off" />
+        <button id="askBtn" type="button">Ask</button>
+      </div>
+      <div class="quick-chips" id="quickChips" aria-label="Common questions"></div>
+    </div>
+    <div id="askResult"></div>
+  </section>
+
+  <section class="panel active" id="panel-topics" role="tabpanel" aria-labelledby="tab-topics">
+    <div class="card">
+      <h2>Browse topics</h2>
+      <p class="small">All NHS-guided newborn topics, grouped by area. Type to filter.</p>
+      <input class="topic-filter" id="topicFilter" type="text" placeholder="Filter topics… (e.g. rash, vomit, nappy)" aria-label="Filter topics" />
+      <div id="topicGrid"></div>
+    </div>
+    <div id="topicDetail"></div>
+  </section>
+
+  <section class="panel" id="panel-triage" role="tabpanel" aria-labelledby="tab-triage">
+    <div class="card">
+      <h2>Quick red-flag check</h2>
+      <p class="small">A short set of questions about how your baby is right now. The most urgent signs are asked first — yes there means call 999. Other concerning signs that NHS guidance directs to same-day review (like fever ≥38°C in a &lt;3-month-old who is otherwise well) are asked next and route you to NHS 111 or your GP.</p>
+      <div id="triageStage"></div>
+    </div>
+  </section>
+
+  <footer class="app-footer">
+    Information adapted from <a href="https://www.nhs.uk/conditions/" target="_blank" rel="noopener">nhs.uk</a> and the NHS Start4Life programme. Not a substitute for clinical advice.
+  </footer>
+</div>
+
+<script>
+/* =========================================================================
+   ICON LIBRARY (inline SVG, stroke-based, 24x24)
+   Replaces all emoji throughout the app.
+   ========================================================================= */
+const ICONS = {
+  "droplet":      '<path d="M12 3 L18 12 a6 6 0 1 1 -12 0 z"/>',
+  "thermometer":  '<path d="M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z"/>',
+  "heart":        '<path d="M20.8 6.6a4.5 4.5 0 0 0-7.6-1.6L12 6.2 10.8 5a4.5 4.5 0 0 0-7.6 4.5C4 14 12 20 12 20s8-6 8.8-10.5a4.5 4.5 0 0 0 0-2.9z"/>',
+  "moon":         '<path d="M21 12.8A9 9 0 1 1 11.2 3 a7 7 0 0 0 9.8 9.8z"/>',
+  "wind":         '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 13h17a3 3 0 1 1-3 3"/><path d="M3 18h7"/>',
+  "lungs":        '<path d="M12 5v9"/><path d="M9 7c0 5-3 7-3 11a3 3 0 0 0 6 0V7"/><path d="M15 7c0 5 3 7 3 11a3 3 0 0 1-6 0V7"/>',
+  "eye":          '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  "ear":          '<path d="M6 8a6 6 0 1 1 12 0c0 3-2 4-3 5s-1 3-3 3a3 3 0 0 1-3-3"/><path d="M9 10a3 3 0 0 1 6 0"/>',
+  "smile":        '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="10" r=".7" fill="currentColor"/><circle cx="15" cy="10" r=".7" fill="currentColor"/>',
+  "sun":          '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  "sparkles":     '<path d="M12 4l1.6 4.4L18 10l-4.4 1.6L12 16l-1.6-4.4L6 10l4.4-1.6z"/><path d="M19 4v3M21 5.5h-3M5 17v3M6.5 18.5h-3"/>',
+  "snowflake":    '<path d="M12 3v18M3 12h18M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
+  "leaf":         '<path d="M5 19c8 0 14-6 14-14-8 0-14 6-14 14z"/><path d="M5 19c4-4 9-7 14-14"/>',
+  "flame":        '<path d="M12 3c1 4 5 5 5 9a5 5 0 1 1-10 0c0-2 2-3 2-5 1.5 1 3 2 3 4 1-1 0-5 0-8z"/>',
+  "circle":       '<circle cx="12" cy="12" r="9"/>',
+  "minus-circle": '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+  "link":         '<path d="M10 14a3 3 0 0 0 4 0l3-3a3 3 0 1 0-4-4l-1 1"/><path d="M14 10a3 3 0 0 0-4 0l-3 3a3 3 0 1 0 4 4l1-1"/>',
+  "bottle":       '<path d="M9 2h6"/><path d="M10 2v3l-1 2v13a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V7l-1-2V2"/><path d="M9 10h6"/>',
+  "clock":        '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  "arrow-up":     '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
+  "minus":        '<path d="M5 12h14"/>',
+  "wave":         '<path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/>',
+  "alert":        '<path d="M12 3 1 21h22z"/><path d="M12 10v5"/><circle cx="12" cy="18" r=".8" fill="currentColor"/>',
+  "square":       '<rect x="4" y="4" width="16" height="16" rx="2"/>',
+  "pause":        '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>',
+  "shield":       '<path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6z"/>',
+  "tear":         '<path d="M12 3c3 5 6 8 6 12a6 6 0 1 1-12 0c0-4 3-7 6-12z"/>',
+  "activity":     '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  "bolt":         '<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/>',
+  "cloud":        '<path d="M7 18h11a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1A4 4 0 0 0 7 18z"/>',
+  "hands":        '<path d="M9 11V5a2 2 0 1 1 4 0v6"/><path d="M13 11V6a2 2 0 1 1 4 0v8c0 4-3 6-6 6s-6-2-6-6v-3a2 2 0 1 1 4 0"/>',
+  "trending-up":  '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  "clipboard":    '<rect x="6" y="4" width="12" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/>',
+  "syringe":      '<path d="M14 4l6 6"/><path d="M16 6l-7 7"/><path d="M9 13l-5 5 2 2 5-5"/><path d="M11 11l3 3"/>',
+  "smile-heart":  '<path d="M12 21s-7-5-7-11a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 6-7 11-7 11z"/>',
+  "check":        '<path d="M5 12l5 5 9-11"/>',
+  "phone":        '<path d="M5 4h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  "search":       '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/>',
+};
+
+function svgIcon(name, opts = {}) {
+  const def = ICONS[name] || ICONS["circle"];
+  const stroke = opts.stroke || "currentColor";
+  const size = opts.size || 24;
+  const ns = "http://www.w3.org/2000/svg";
+  const wrap = document.createElementNS(ns, "svg");
+  wrap.setAttribute("viewBox", "0 0 24 24");
+  wrap.setAttribute("width", size);
+  wrap.setAttribute("height", size);
+  wrap.setAttribute("fill", "none");
+  wrap.setAttribute("stroke", stroke);
+  wrap.setAttribute("stroke-width", opts.strokeWidth || "2");
+  wrap.setAttribute("stroke-linecap", "round");
+  wrap.setAttribute("stroke-linejoin", "round");
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = def;
+  return wrap;
+}
+
+/* =========================================================================
+   CATEGORIES & KNOWLEDGE BASE
+   ========================================================================= */
+const CATEGORIES = [
+  { id: "skin",       name: "Skin, head & body",        icon: "droplet" },
+  { id: "feeding",    name: "Feeding",                  icon: "bottle" },
+  { id: "tummy",      name: "Vomiting & tummy",         icon: "circle" },
+  { id: "nappies",    name: "Wee, poo & nappies",       icon: "droplet" },
+  { id: "breathing",  name: "Breathing & sleep",        icon: "lungs" },
+  { id: "senses",     name: "Eyes, ears & mouth",       icon: "eye" },
+  { id: "mood",       name: "Crying, mood & movement",  icon: "heart" },
+  { id: "illness",    name: "Temperature & serious illness", icon: "thermometer" },
+  { id: "growth",     name: "Growth, screening & jabs", icon: "trending-up" },
+  { id: "wellbeing",  name: "Parent wellbeing",         icon: "smile-heart" }
+];
+
+const TOPICS = {
+
+/* ---------------- SKIN, HEAD & BODY ---------------- */
+jaundice: {
+  category: "skin", icon: "sun", name: "Yellow skin (jaundice)",
+  keywords: ["jaundice","yellow","yellow skin","yellow eyes","tinge","bilirubin"],
+  summary: "About 6 in 10 newborns get mild jaundice. It usually appears 2–3 days after birth and clears by around 2 weeks (3 weeks if premature).",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Mild yellow tinge to skin or whites of eyes from day 2–4 in a feeding, well baby.",
+      "Fades on its own by around 14 days (21 days if premature)."
+    ]},
+    { sev: "amber", title: "Get checked today", items: [
+      "Jaundice still present after 14 days (21 days if premature).",
+      "Pale (chalky) poo or dark urine staining the nappy yellow.",
+      "Feeding less or sleepier than usual."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "Jaundice in the first 24 hours of life — always urgent.",
+      "Yellow palms or soles, or yellowness deepening fast.",
+      "Floppy, very drowsy, hard to wake, or having fits."
+    ]}
+  ],
+  source: { label: "NHS — Newborn jaundice", url: "https://www.nhs.uk/conditions/jaundice-newborn/" }
+},
+
+birthmarks: {
+  category: "skin", icon: "sparkles", name: "Birthmarks",
+  keywords: ["birthmark","mongolian","stork","strawberry","port wine","haemangioma","pigmented"],
+  summary: "Most birthmarks are harmless and need no treatment. Some fade over months/years; a few need review if they grow fast, cover the eyes, or affect breathing/feeding.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Salmon patches (stork marks) on eyelids, forehead, back of neck — usually fade by 1–2 years.",
+      "Slate-grey patches (formerly Mongolian spots) on lower back/buttocks — fade over years.",
+      "Small flat red marks (sometimes called strawberry marks) appearing in the first weeks."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "A red 'strawberry' mark growing quickly, or near the eye, mouth, nose, or nappy area.",
+      "A flat dark-red 'port-wine' stain on the face — get it reviewed as some need monitoring.",
+      "Five or more red 'strawberry' marks — needs a check."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "A 'strawberry' mark blocking vision, breathing, or feeding.",
+      "Birthmark that suddenly bleeds, breaks open, or looks infected (red, hot, pus)."
+    ]}
+  ],
+  source: { label: "NHS — Birthmarks", url: "https://www.nhs.uk/conditions/birthmarks/" }
+},
+
+mottled: {
+  category: "skin", icon: "snowflake", name: "Mottled or blue hands & feet",
+  keywords: ["mottled","mottling","blue hands","blue feet","acrocyanosis","cold hands","purple hands"],
+  summary: "A newborn's circulation is still settling. Bluish hands and feet, and faint marbled or blotchy skin when cold, are common in the first weeks.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Bluish or purple hands and feet when undressed or cool — pinks up when warmed.",
+      "Faint marbled or blotchy pattern on the body when cold; clears when wrapped up."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111 today", items: [
+      "Blotchy/marbled skin that doesn't go away after warming and feeding.",
+      "Bluish lips during a feed, with no other symptoms — get reviewed today."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Lips, tongue or face look blue, dusky or grey.",
+      "Blotchy, very pale or marbled skin in a baby who is also drowsy, floppy, or has a fever.",
+      "A rash that does NOT fade when you press a clear glass on it."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+baby_spots: {
+  category: "skin", icon: "sparkles", name: "Spots, milia & baby acne",
+  keywords: ["milia","baby acne","spots","erythema toxicum","newborn rash","white spots","pimples"],
+  summary: "Newborns develop lots of harmless skin changes. Most appear in the first weeks and clear without treatment.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Tiny white spots on the nose and cheeks (milia) — clear in a few weeks.",
+      "Blotchy red rash with little white centres in the first week (sometimes called 'newborn rash') — usually clears in days.",
+      "Red pimples on the cheeks and forehead (baby acne) — clears over weeks.",
+      "Small blisters on the lips from sucking."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Spots becoming pus-filled, crusted yellow, or spreading widely.",
+      "Spots with fever or feeding less."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "Blistering or widespread peeling skin.",
+      "A rash that does not fade under a clear glass.",
+      "Rash plus fever, drowsiness, fast breathing or floppiness."
+    ]}
+  ],
+  source: { label: "NHS — Common conditions in newborns", url: "https://www.nhs.uk/conditions/baby/" }
+},
+
+cradle_cap: {
+  category: "skin", icon: "leaf", name: "Cradle cap",
+  keywords: ["cradle cap","scalp","scalp scales","yellow scalp","seborrhoeic dermatitis"],
+  summary: "Cradle cap is greasy yellow scaly patches on the scalp. It's common, not painful or itchy, and clears in a few months.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Soften with baby oil/olive oil, brush gently, then wash with mild baby shampoo.",
+      "Don't pick — let scales come off naturally."
+    ]},
+    { sev: "amber", title: "Speak to pharmacist / GP", items: [
+      "Severe or spreading beyond scalp (eyebrows, behind ears, body).",
+      "Skin looks inflamed, itchy, or weeping."
+    ]},
+    { sev: "red", title: "Urgent — call 111", items: [
+      "Yellow pus, hot red skin, or fever — could be infection."
+    ]}
+  ],
+  source: { label: "NHS — Cradle cap", url: "https://www.nhs.uk/conditions/cradle-cap/" }
+},
+
+nappy_rash: {
+  category: "skin", icon: "droplet", name: "Nappy rash",
+  keywords: ["nappy rash","diaper rash","sore bottom","red bottom","irritation"],
+  summary: "Most babies get nappy rash at some point. Frequent changes, gentle cleaning, nappy-free time and a thin barrier cream usually fix it.",
+  levels: [
+    { sev: "green", title: "Self-care", items: [
+      "Change nappies often; clean gently with water and soft cloth.",
+      "Allow nappy-free time several times a day.",
+      "Apply a thin layer of barrier cream (e.g. zinc-based) at each change."
+    ]},
+    { sev: "amber", title: "Speak to pharmacist / GP", items: [
+      "Not improving after a few days of self-care.",
+      "Bright red rash with white/pink satellite spots — may be thrush, needs antifungal cream.",
+      "Skin broken, blistered, or bleeding."
+    ]},
+    { sev: "red", title: "Urgent — call 111", items: [
+      "Rash plus fever, baby unwell, or spreading widely.",
+      "Yellow pus or hot red swollen skin (possible bacterial infection)."
+    ]}
+  ],
+  source: { label: "NHS — Nappy rash", url: "https://www.nhs.uk/conditions/nappy-rash/" }
+},
+
+eczema_dryskin: {
+  category: "skin", icon: "leaf", name: "Dry skin & eczema",
+  keywords: ["dry skin","eczema","peeling","flaky","itchy","atopic"],
+  summary: "Newborn skin often peels in the first 1–2 weeks — that's normal. Eczema (red, itchy, dry patches) usually appears after the first month and is managed with regular emollients.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Mild flaking/peeling, especially on hands and feet, in the first 2 weeks.",
+      "Soft moisturiser/emollient daily can help once skin is settled."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Persistent dry, red, itchy patches (cheeks, scalp, joints) — may be eczema.",
+      "Skin cracking or oozing clear fluid."
+    ]},
+    { sev: "red", title: "Urgent — call 111", items: [
+      "Eczema that is weeping yellow pus, crusted, or has cold sore-like blisters.",
+      "Baby is feverish, very unwell, or feeding poorly."
+    ]}
+  ],
+  source: { label: "NHS — Atopic eczema", url: "https://www.nhs.uk/conditions/atopic-eczema/" }
+},
+
+heat_rash: {
+  category: "skin", icon: "flame", name: "Heat rash (prickly heat)",
+  keywords: ["heat rash","prickly heat","miliaria","overheating","sweat rash"],
+  summary: "Tiny pink bumps on neck, chest or back when baby gets too warm. Cool the baby down and it usually clears within hours.",
+  levels: [
+    { sev: "green", title: "Self-care", items: [
+      "Move to a cooler room, remove a layer, use a cool damp cloth.",
+      "Dress in light cotton; aim for a room temperature of 16–20°C."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111", items: [
+      "Rash isn't settling after cooling down.",
+      "Baby seems hot but no thermometer fever — recheck temperature."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Rash that doesn't fade under a glass, fever in a baby <3 months (≥38°C), or baby drowsy/floppy."
+    ]}
+  ],
+  source: { label: "NHS — Heat rash (prickly heat)", url: "https://www.nhs.uk/conditions/heat-rash-prickly-heat/" }
+},
+
+head_shape: {
+  category: "skin", icon: "circle", name: "Head shape & soft spot",
+  keywords: ["head shape","moulding","caput","cephalohaematoma","plagiocephaly","flat head","soft spot","fontanelle","bulging fontanelle","sunken fontanelle"],
+  summary: "Newborn skulls are soft to allow birth. A cone-shaped head, a 'soft spot' on top, and a slight flattening from sleeping position are usually normal.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Cone-shaped head from birth — settles within days.",
+      "Soft, gently pulsing 'soft spot' on top of the head — closes between 12 and 18 months.",
+      "Mild flattening from lying down — improves with tummy time and changing head position."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "A soft swelling on one side of the head that is still there after a few weeks — usually goes away on its own.",
+      "A flat spot on the head that is not improving — get it reviewed at the health visitor check."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Bulging, tense soft spot in a calm baby (not just from crying).",
+      "Sunken soft spot with poor feeding — possible dehydration.",
+      "After a head injury: vomiting, drowsiness, fits, or blood from ears or nose."
+    ]}
+  ],
+  source: { label: "NHS — Flat head (plagiocephaly)", url: "https://www.nhs.uk/conditions/plagiocephaly-brachycephaly/" }
+},
+
+hernias: {
+  category: "skin", icon: "minus-circle", name: "Belly button & groin lumps (hernias)",
+  keywords: ["umbilical hernia","inguinal hernia","belly button","groin lump","swelling","bulge"],
+  summary: "An umbilical hernia (bulge at the belly button) is common and usually closes by age 4–5. A groin (inguinal) hernia, especially in boys, needs surgical review and can become an emergency if it gets stuck.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Soft umbilical bulge that comes out when crying and reduces when settled.",
+      "No pain; baby feeding and behaving normally."
+    ]},
+    { sev: "amber", title: "GP appointment", items: [
+      "Any lump in the groin or scrotum that comes and goes — needs surgical review.",
+      "Umbilical hernia bigger than 1.5 cm or still present at age 1."
+    ]},
+    { sev: "red", title: "Urgent — A&E / 999", items: [
+      "Lump that suddenly hard, painful, red or won't push back in.",
+      "Baby vomiting (especially green), pale, or in obvious pain — possible strangulated hernia."
+    ]}
+  ],
+  source: { label: "NHS — Umbilical hernia & inguinal hernia", url: "https://www.nhs.uk/conditions/umbilical-hernia/" }
+},
+
+cord: {
+  category: "skin", icon: "link", name: "Umbilical cord stump",
+  keywords: ["cord","umbilical","belly button","stump","tummy button"],
+  summary: "The cord stump usually dries up and falls off between 5 and 15 days. Keep it clean and dry — no creams or alcohol needed.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Stump dries, darkens, falls off between days 5–15.",
+      "A few drops of blood or some sticky clear fluid as it separates."
+    ]},
+    { sev: "amber", title: "Speak to midwife / health visitor / GP today", items: [
+      "Still attached after 3 weeks.",
+      "Mild oozing or smell that doesn't settle in a day."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "Spreading redness on the skin around the belly button.",
+      "Pus or strong (rotten) smell, or active bleeding that won't stop with pressure.",
+      "Baby feverish, floppy, or feeding poorly."
+    ]}
+  ],
+  source: { label: "NHS — Washing & bathing your baby", url: "https://www.nhs.uk/baby/caring-for-a-newborn/washing-and-bathing-your-baby/" }
+},
+
+/* ---------------- FEEDING ---------------- */
+breastfeeding: {
+  category: "feeding", icon: "heart", name: "Breastfeeding",
+  keywords: ["breastfeed","breastfeeding","latch","sore nipples","milk supply","mastitis","cracked nipples"],
+  summary: "Newborns usually breastfeed 8–12+ times in 24 hours, including at night. Cluster feeds and short fussy spells are normal, especially in the evening.",
+  levels: [
+    { sev: "green", title: "Going well", items: [
+      "8–12+ feeds in 24 hours, baby comes off relaxed.",
+      "Wide latch, comfortable feeds, audible swallows.",
+      "By day 5: 6+ heavy wet nappies and 2+ yellow stools daily."
+    ]},
+    { sev: "amber", title: "Get support today", items: [
+      "Painful feeding, cracked or bleeding nipples — see midwife / breastfeeding helper.",
+      "Baby falling asleep before feeds finish; not back to birthweight by day 14.",
+      "Painful red lump in breast with flu-like symptoms (possible breast infection, called mastitis) — GP today."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Baby too sleepy to feed, very floppy, or not waking for feeds.",
+      "Signs of dehydration: very dry mouth, sunken soft spot, no wet nappies for 12+ hours."
+    ]}
+  ],
+  source: { label: "NHS Start4Life — Breastfeeding", url: "https://www.nhs.uk/start-for-life/baby/feeding-your-baby/breastfeeding/" }
+},
+
+formula: {
+  category: "feeding", icon: "bottle", name: "Formula feeding",
+  keywords: ["formula","bottle","formula feeding","powdered formula","first milk"],
+  summary: "Make up each feed fresh with water that's been boiled and cooled to 70°C. Newborns usually take small amounts (30–90 ml) every 2–4 hours, on demand.",
+  levels: [
+    { sev: "green", title: "Going well", items: [
+      "Feeds on demand; small frequent feeds in the first weeks.",
+      "Steady weight gain and 6+ wet nappies a day from day 5.",
+      "Use first-stage (stage 1) formula throughout the first year unless a clinician advises otherwise."
+    ]},
+    { sev: "amber", title: "Speak to health visitor / GP", items: [
+      "Refusing several feeds in a row.",
+      "Vomiting most feeds, or distressed during/after feeds.",
+      "Suspected cow's milk allergy (eczema, blood in stool, persistent reflux) — GP review."
+    ]},
+    { sev: "red", title: "Urgent — call 999 or A&E", items: [
+      "Green or blood-stained vomit, or projectile vomit after most feeds — possible bowel obstruction.",
+      "Signs of dehydration: sunken soft spot, dry mouth, no wet nappy for 12+ hours, very drowsy."
+    ]}
+  ],
+  source: { label: "NHS Start4Life — Bottle feeding", url: "https://www.nhs.uk/start-for-life/baby/feeding-your-baby/bottle-feeding/" }
+},
+
+cluster_feeding: {
+  category: "feeding", icon: "clock", name: "Cluster feeding",
+  keywords: ["cluster","cluster feeding","frequent feeding","constant feeding","evening fussiness"],
+  summary: "Several short feeds close together — common in evenings or during growth spurts. It builds milk supply and is not a sign of low supply.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Evening or growth-spurt periods of frequent feeds.",
+      "Baby otherwise happy, alert, gaining weight, with normal nappies."
+    ]},
+    { sev: "amber", title: "Get support", items: [
+      "Painful feeds, exhaustion — speak to midwife / breastfeeding support.",
+      "Persistent fussy feeding day and night with poor weight gain — health visitor."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Baby pale, floppy, or has fewer than 6 wet nappies/24h after day 5."
+    ]}
+  ],
+  source: { label: "NHS Start4Life — Breastfeeding", url: "https://www.nhs.uk/start-for-life/baby/feeding-your-baby/breastfeeding/" }
+},
+
+tongue_tie: {
+  category: "feeding", icon: "smile", name: "Tongue tie",
+  keywords: ["tongue tie","tongue-tie","ankyloglossia","short frenulum","poor latch"],
+  summary: "A tight piece of skin under the tongue that can stop the tongue moving freely. Sometimes it causes feeding problems and can be divided in a quick procedure.",
+  levels: [
+    { sev: "green", title: "May not need treatment", items: [
+      "Many babies with tongue tie feed fine and gain weight normally.",
+      "If feeding is comfortable for you and baby — no treatment needed."
+    ]},
+    { sev: "amber", title: "Get a feeding assessment", items: [
+      "Painful breastfeeding that doesn't improve with positioning.",
+      "Clicking sound during feeds, falling off the breast, slow weight gain.",
+      "Bottle-fed babies who dribble lots, take long feeds, or take little milk."
+    ]},
+    { sev: "red", title: "Urgent — call 111", items: [
+      "Baby losing weight, very few wet nappies, or showing signs of dehydration."
+    ]}
+  ],
+  source: { label: "NHS — Tongue-tie", url: "https://www.nhs.uk/conditions/tongue-tie/" }
+},
+
+reflux_posset: {
+  category: "feeding", icon: "arrow-up", name: "Reflux & possetting",
+  keywords: ["reflux","posset","spit up","spit-up","spitting up","spits up","bringing up milk","gor","gord","heartburn baby"],
+  summary: "Bringing up small amounts of milk after feeds (a 'spit-up' or 'posset') is normal in healthy, growing babies. Reflux that distresses your baby may need help.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Small milky possets after feeds in a thriving baby.",
+      "Hold upright after feeds; smaller, more frequent feeds may help."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Reflux that distresses your baby (arching back, crying, refusing feeds).",
+      "Affecting weight gain or sleep — ask about thickened feeds or other options."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Vomit that is green, yellow, or has blood.",
+      "Forceful (projectile) vomiting after most feeds.",
+      "Vomiting plus drowsiness, swollen tummy, fever, or dehydration."
+    ]}
+  ],
+  source: { label: "NHS — Reflux in babies", url: "https://www.nhs.uk/conditions/reflux-in-babies/" }
+},
+
+/* ---------------- VOMITING & TUMMY ---------------- */
+vomiting: {
+  category: "tummy", icon: "arrow-up", name: "Vomiting",
+  keywords: ["vomit","throwing up","sick","being sick","green vomit","projectile"],
+  summary: "Some spit-up is normal. True vomiting — bigger amounts, forceful, or coloured — needs more attention, especially in a newborn.",
+  levels: [
+    { sev: "green", title: "Likely a small spit-up", items: [
+      "Small mouthfuls of milk during/after feeds in a well, growing baby."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111 today", items: [
+      "Vomiting that's getting more frequent or distressing.",
+      "Reduced wet nappies, less feeding, or low energy."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Green or yellow vomit, or vomit with blood.",
+      "Forceful projectile vomiting after most feeds (possible narrowing at the stomach outlet, called pyloric stenosis).",
+      "Vomiting plus a swollen tummy, fever, drowsiness, or floppiness."
+    ]}
+  ],
+  source: { label: "NHS — Diarrhoea and vomiting", url: "https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/" }
+},
+
+constipation: {
+  category: "tummy", icon: "minus", name: "Constipation",
+  keywords: ["constipation","hard poo","straining","not pooing","no poo","pellets"],
+  summary: "Healthy breastfed babies can sometimes go several days without a poo. What matters is the consistency — soft poo isn't constipation, even if rare.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Soft poo that's just less frequent (especially older breastfed babies).",
+      "Some grunting and red-faced effort during a poo — common and normal."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Hard, dry, pellet-like poos, or visible straining and crying.",
+      "Tummy looks bloated or baby is uncomfortable.",
+      "Formula-fed baby with no poo for 3+ days — review."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "No poo at all in the first 48 hours of life.",
+      "Blood in stool, swollen tummy, vomiting (especially green), or baby unwell."
+    ]}
+  ],
+  source: { label: "NHS — Constipation in babies", url: "https://www.nhs.uk/conditions/baby/" }
+},
+
+diarrhoea: {
+  category: "tummy", icon: "wave", name: "Diarrhoea",
+  keywords: ["diarrhoea","runny poo","watery stool","loose stool","gastroenteritis"],
+  summary: "Breastfed babies often have loose, frequent stools — this is normal. True diarrhoea is more watery, more frequent than usual, and may smell different.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Soft, yellow, seedy breastfed stools — even after every feed.",
+      "Slightly looser stools for a day in an otherwise well baby."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111 today", items: [
+      "Diarrhoea lasting more than 24 hours in a young baby.",
+      "Vomiting plus diarrhoea, or fewer wet nappies than usual."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Blood or mucus in poo.",
+      "Signs of dehydration (sunken soft spot, dry mouth, very few wet nappies, drowsiness).",
+      "Baby very unwell, floppy, or has a fever."
+    ]}
+  ],
+  source: { label: "NHS — Diarrhoea & vomiting", url: "https://www.nhs.uk/conditions/diarrhoea-and-vomiting/" }
+},
+
+wind_colic: {
+  category: "tummy", icon: "wind", name: "Wind & colic",
+  keywords: ["wind","gas","colic","trapped wind","crying after feeds"],
+  summary: "Colic is repeated long crying spells in an otherwise healthy baby — typically more than 3 hours, on more than 3 days a week. It usually resolves by 3–4 months.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Burping, knees-to-chest holds, gentle tummy massage, white noise can help.",
+      "Crying eases after a poo or burp."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Hours of inconsolable crying most days that's exhausting you.",
+      "Possible cow's milk protein allergy (eczema, blood in stool, persistent reflux)."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Cry is high-pitched and won't settle, OR baby is also feverish, vomiting green, or floppy."
+    ]}
+  ],
+  source: { label: "NHS — Colic", url: "https://www.nhs.uk/conditions/colic/" }
+},
+
+pyloric: {
+  category: "tummy", icon: "alert", name: "Projectile vomiting (pyloric stenosis warning)",
+  keywords: ["pyloric stenosis","projectile","projectile vomit","forceful vomit","2 weeks","8 weeks","always vomiting"],
+  summary: "Pyloric stenosis is a narrowing at the stomach outlet, usually appearing between 2 and 8 weeks. Vomiting is forceful, after most feeds, and the baby remains hungry. It needs urgent assessment.",
+  levels: [
+    { sev: "amber", title: "GP / 111 today", items: [
+      "Forceful vomiting that's getting worse over a few days.",
+      "Baby hungry straight after vomiting, fewer wet nappies, weight loss."
+    ]},
+    { sev: "red", title: "Urgent — call 999 / A&E", items: [
+      "Repeated projectile vomiting (shoots out across the cot).",
+      "Visible wave-like movement across the tummy after a feed.",
+      "Baby drowsy, sunken soft spot, dry mouth — signs of dehydration."
+    ]}
+  ],
+  source: { label: "NHS — Pyloric stenosis", url: "https://www.nhs.uk/conditions/pyloric-stenosis/" }
+},
+
+/* ---------------- WEE, POO & NAPPIES ---------------- */
+meconium_stools: {
+  category: "nappies", icon: "square", name: "First poo (meconium) & stool colour",
+  keywords: ["meconium","first poo","black stool","green stool","yellow stool","seedy"],
+  summary: "The first poos are sticky and black-green (called meconium). They change to greenish-brown by day 3–4, then yellow/seedy (breastfed) or pale brown (formula) by day 5.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Day 1–2: dark, sticky 'first poo' (meconium).",
+      "Day 3–4: greenish-brown 'changing' stools.",
+      "Day 5+: yellow/mustard seedy (breastfed) or pale brown (formula).",
+      "Some green stools later are usually fine if baby is well."
+    ]},
+    { sev: "amber", title: "Speak to midwife / health visitor today", items: [
+      "Pale (chalky/clay-coloured) poo at any age — needs same-day check.",
+      "Persistent dark green watery poo with poor feeding."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "No poo at all in the first 48 hours of life.",
+      "Blood in poo, or black tarry poo after the first few days.",
+      "Currant-jelly red stools and an unwell baby — possible bowel emergency."
+    ]}
+  ],
+  source: { label: "NHS — Nappies (your baby's poo)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/nappies/" }
+},
+
+wet_nappies: {
+  category: "nappies", icon: "droplet", name: "Wet nappies & dehydration signs",
+  keywords: ["wet nappy","urine","wee","dehydration","fewer nappies","brick dust","urate"],
+  summary: "By day 5, most babies have at least 6 heavy wet nappies in 24 hours. Brick-dust pink/orange stains in the first 2–3 days are normal — they're harmless protein crystals from the urine.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Pink or orange 'brick-dust' staining in the nappy in the first 2–3 days — normal in early life.",
+      "From day 5: 6+ heavy wets a day, pale-yellow odourless urine."
+    ]},
+    { sev: "amber", title: "Speak to midwife / health visitor today", items: [
+      "Fewer than 6 wet nappies in 24 hours after day 5.",
+      "Persistent pink/orange staining after day 3."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "Sunken soft spot, dry tongue, very sleepy, no wet nappy in 12+ hours — dehydration."
+    ]}
+  ],
+  source: { label: "NHS — Dehydration", url: "https://www.nhs.uk/conditions/dehydration/" }
+},
+
+nappy_blood: {
+  category: "nappies", icon: "alert", name: "Blood or unusual discharge in nappy",
+  keywords: ["blood in nappy","blood in poo","pink discharge","pseudo-menses","vaginal bleeding","newborn period"],
+  summary: "Tiny amounts of pink/red blood in girls' nappies in the first week is often a normal hormonal 'period'. Blood in poo always needs review.",
+  levels: [
+    { sev: "green", title: "Usually normal (girls only)", items: [
+      "A few drops of pinkish/red discharge from the vagina in the first week (mini-period from maternal hormones)."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111 today", items: [
+      "Continuing vaginal bleeding after the first 1–2 weeks, or heavy bleeding at any point.",
+      "Streak of blood on the surface of poo — often anal fissure with constipation, but get checked."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Lots of blood mixed in the poo, currant-jelly poo, or blood with vomiting.",
+      "Baby pale, floppy, or has a swollen tummy."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+/* ---------------- BREATHING & SLEEP ---------------- */
+breathing_rate: {
+  category: "breathing", icon: "lungs", name: "Breathing rate & noises",
+  keywords: ["breathing","fast breathing","breath","rate","noisy breathing","grunting","laryngomalacia","stridor"],
+  summary: "Newborns breathe 30–60 times per minute and irregularly. Brief pauses of a few seconds are normal. Working hard to breathe is not.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Rate 30–60/min, irregular pattern, brief pauses (<10s).",
+      "Squeaks and snorts (small nasal passages) — common." ]},
+    { sev: "amber", title: "Speak to GP / 111", items: [
+      "Persistent rattly or wheezy breathing without other red flags.",
+      "Mild high-pitched noise on breathing in (can mean a soft windpipe — usually harmless) — review at GP."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Rate >60/min sustained, ribs pulling in, head bobbing, nostrils flaring.",
+      "Grunting on every breath out.",
+      "Pauses longer than ~20 seconds, or going blue/grey."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+snuffles_cold: {
+  category: "breathing", icon: "wind", name: "Snuffles & blocked nose / cold",
+  keywords: ["snuffly","snuffles","blocked nose","cold","runny nose","sneezing","stuffy nose"],
+  summary: "Newborns have tiny nasal passages and often sound snuffly even when well. A real cold (cough, runny nose, slight fever) needs more care because babies are obligate nose-breathers.",
+  levels: [
+    { sev: "green", title: "Self-care", items: [
+      "Saline nose drops before feeds can help.",
+      "Keep room cool and humidified; baby upright after feeds.",
+      "Sneezing alone is normal — it clears nostrils."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111 today", items: [
+      "Cold symptoms in a baby <3 months.",
+      "Feeding less, sleepy, or breathing faster than usual."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Working hard to breathe, blue lips, pauses in breathing, or fever ≥38°C if <3 months."
+    ]}
+  ],
+  source: { label: "NHS — Common cold", url: "https://www.nhs.uk/conditions/common-cold/" }
+},
+
+cough_wheeze: {
+  category: "breathing", icon: "wind", name: "Cough & wheeze",
+  keywords: ["cough","wheeze","wheezy","bronchiolitis","rsv","whistling","whooping"],
+  summary: "Cough or wheeze in a young baby always needs careful assessment. A common winter chest infection (called bronchiolitis, often caused by a virus called RSV) can become serious quickly.",
+  levels: [
+    { sev: "green", title: "Self-care if well otherwise", items: [
+      "Mild occasional cough, feeding normally, no fever — keep an eye and review if worsening."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111 today", items: [
+      "Persistent cough, runny nose with reduced feeds.",
+      "Wheezy or rattly breathing without red flags — get reviewed."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Working hard to breathe, grunting, going blue, sustained fast breathing.",
+      "Pauses in breathing or repeated coughing fits ending in vomiting (possible whooping cough).",
+      "Baby <3 months with fever ≥38°C and cough."
+    ]}
+  ],
+  source: { label: "NHS — Bronchiolitis", url: "https://www.nhs.uk/conditions/bronchiolitis/" }
+},
+
+apnoea: {
+  category: "breathing", icon: "pause", name: "Pauses in breathing",
+  keywords: ["apnoea","apnea","pauses","pauses breathing","stop breathing","not breathing","periodic breathing"],
+  summary: "Brief breathing pauses (a few seconds, then back to normal) are common in newborns. Long pauses, colour change, or floppiness are emergencies.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Pauses under 10 seconds with normal pink colour and tone afterwards."
+    ]},
+    { sev: "amber", title: "Get checked today", items: [
+      "Pauses 10–20 seconds with no colour change — discuss with GP/111 same day."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Pauses longer than ~20 seconds.",
+      "Pause with bluish colour, floppiness, or unresponsiveness — start back-blows / infant CPR if trained while help is on the way."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+sleep_amount: {
+  category: "breathing", icon: "moon", name: "How much sleep is normal",
+  keywords: ["sleep","sleeping","nap","total sleep","day night"],
+  summary: "Newborns sleep about 14–17 hours total in 24 hours, in 2–4-hour chunks. Day and night look the same in the first weeks — circadian rhythms develop later.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Short stretches of 2–4 hours of sleep day and night.",
+      "Twitches, grunts, and brief noises during sleep."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Sleeping so much they miss multiple feeds (especially in the first weeks).",
+      "Crying so much they barely sleep — exhausted parent."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Unusually difficult to wake, very limp/floppy, or has had a fit."
+    ]}
+  ],
+  source: { label: "NHS — Helping your baby to sleep", url: "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/" }
+},
+
+safer_sleep: {
+  category: "breathing", icon: "shield", name: "Safer sleep (reducing SIDS risk)",
+  keywords: ["sids","cot death","safe sleep","back to sleep","co-sleep","sleeping position","cot"],
+  summary: "Always place baby on their back to sleep, on a flat firm separate sleep surface, in a smoke-free room. Share a room (but not a bed) with baby for the first 6 months.",
+  levels: [
+    { sev: "green", title: "Safer-sleep checklist", items: [
+      "On the back, feet to the foot of the cot.",
+      "Flat firm mattress; no pillows, duvets, bumpers, soft toys.",
+      "Room 16–20°C; light bedding; no overheating.",
+      "Smoke-free environment; never sleep with baby on a sofa or armchair."
+    ]},
+    { sev: "amber", title: "Make changes today", items: [
+      "Baby sleeping on tummy/side — return them to back.",
+      "Cot has soft items — remove.",
+      "Overheating (sweaty, hot back of neck) — remove a layer."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Unresponsive, blue, or not breathing — start infant CPR if trained and call 999 immediately."
+    ]}
+  ],
+  source: { label: "NHS — Reduce the risk of SIDS", url: "https://www.nhs.uk/conditions/baby/caring-for-a-newborn/reduce-the-risk-of-sudden-infant-death-syndrome/" }
+},
+
+/* ---------------- EYES, EARS & MOUTH ---------------- */
+sticky_eyes: {
+  category: "senses", icon: "eye", name: "Sticky eyes / blocked tear duct",
+  keywords: ["sticky eye","sticky eyes","crusty eye","tear duct","blocked duct","discharge eye"],
+  summary: "Sticky discharge in one or both eyes is common from a blocked tear duct in the first weeks. Most cases clear without treatment.",
+  levels: [
+    { sev: "green", title: "Self-care", items: [
+      "Wipe gently from inside corner outwards using cooled boiled water and a clean piece of cotton wool for each wipe.",
+      "Most blocked tear ducts clear by 12 months."
+    ]},
+    { sev: "amber", title: "GP appointment", items: [
+      "Discharge worsening, white of the eye is pink/red — possible conjunctivitis."
+    ]},
+    { sev: "red", title: "Urgent — call 111 or 999", items: [
+      "Eyelids very swollen/red, skin around the eye hot and red.",
+      "Heavy pus in the first 4 weeks of life.",
+      "Baby unwell, feverish, or feeding poorly with eye symptoms."
+    ]}
+  ],
+  source: { label: "NHS — Tear duct & sticky eye", url: "https://www.nhs.uk/conditions/baby/" }
+},
+
+squint: {
+  category: "senses", icon: "eye", name: "Crossed eyes / squint",
+  keywords: ["squint","crossed eyes","strabismus","wandering eye","misaligned"],
+  summary: "Newborns often look cross-eyed — eye coordination develops over the first 3 months. Persistent or fixed misalignment after 3 months needs review.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Occasional crossed or wandering eyes in the first 3 months."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Eye still turns in or out after 3 months.",
+      "One eye seems to drift more than the other; family history of squint."
+    ]},
+    { sev: "red", title: "Urgent — call 111", items: [
+      "Sudden new squint with vomiting, drowsiness, abnormal eye movements, or unwell baby."
+    ]}
+  ],
+  source: { label: "NHS — Squint", url: "https://www.nhs.uk/conditions/squint/" }
+},
+
+hearing_concerns: {
+  category: "senses", icon: "ear", name: "Hearing concerns",
+  keywords: ["hearing","deaf","not responding to sound","newborn hearing","hearing screen","ent"],
+  summary: "Every baby in the UK is offered a newborn hearing screen, usually before discharge or by 4–5 weeks. It catches most hearing problems early.",
+  levels: [
+    { sev: "green", title: "Usually fine", items: [
+      "Startles to loud sudden noise; quiet to a familiar voice.",
+      "Normal newborn hearing screen result."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Doesn't startle to loud sounds, or doesn't quiet to your voice.",
+      "Missed or 'inconclusive' newborn hearing screen — book the follow-up."
+    ]},
+    { sev: "red", title: "Urgent — call 111", items: [
+      "Sudden change in responsiveness alongside other symptoms (fever, drowsiness, vomiting)."
+    ]}
+  ],
+  source: { label: "NHS — Newborn hearing screening", url: "https://www.nhs.uk/conditions/baby/newborn-screening/hearing-test/" }
+},
+
+oral_thrush: {
+  category: "senses", icon: "smile", name: "Oral thrush",
+  keywords: ["oral thrush","white tongue","white patches","candida","mouth"],
+  summary: "Creamy white patches inside the mouth that don't wipe away (unlike milk residue). Usually mild and treated with antifungal drops/gel.",
+  levels: [
+    { sev: "green", title: "Probably milk", items: [
+      "White on top of the tongue that wipes off easily — usually milk residue, not thrush."
+    ]},
+    { sev: "amber", title: "GP / pharmacist", items: [
+      "Thick white patches on tongue, gums, or inside cheeks that don't wipe away.",
+      "Painful feeding, fussy at the breast/bottle.",
+      "Mum has sore, shiny pink nipples — may be linked thrush."
+    ]},
+    { sev: "red", title: "Urgent — call 111", items: [
+      "Baby refusing all feeds, getting dehydrated, or very unwell with mouth changes."
+    ]}
+  ],
+  source: { label: "NHS — Oral thrush in babies", url: "https://www.nhs.uk/conditions/oral-thrush-mouth-thrush/" }
+},
+
+natal_teeth: {
+  category: "senses", icon: "smile", name: "Teeth at birth (natal teeth)",
+  keywords: ["natal teeth","tooth","born with tooth","early tooth"],
+  summary: "Some babies are born with one or more teeth, or get them in the first month. Most are harmless but should be checked in case they're loose.",
+  levels: [
+    { sev: "green", title: "Usually fine", items: [
+      "Firm tooth that doesn't interfere with feeding or cause problems."
+    ]},
+    { sev: "amber", title: "GP / dentist review", items: [
+      "Loose natal tooth (small risk of dislodging and being inhaled).",
+      "Tooth causing ulcers under tongue or sore nipples during breastfeeding."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Tooth has come out and you can't find it — could have been swallowed/inhaled, especially if coughing/breathing changes."
+    ]}
+  ],
+  source: { label: "NHS — Newborn physical examination", url: "https://www.nhs.uk/conditions/baby/newborn-screening/physical-examination/" }
+},
+
+/* ---------------- CRYING, MOOD & MOVEMENT ---------------- */
+normal_crying: {
+  category: "mood", icon: "tear", name: "Normal crying",
+  keywords: ["crying","cries","fussy","unsettled","purple crying"],
+  summary: "Healthy newborns cry up to 2–3 hours a day. Crying often peaks around 6–8 weeks and gets better. Try the basics: feed, nappy, warmth, calm hold.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Crying that settles with feeding, holding, rocking, or a fresh nappy.",
+      "Predictable late-afternoon/evening fussy periods."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Crying that goes on for hours despite settling attempts.",
+      "You feel exhausted, low, or unable to cope — please speak to someone today."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Continuous high-pitched cry you cannot settle.",
+      "Crying with fever, rash, vomiting, or floppiness."
+    ]}
+  ],
+  source: { label: "NHS — Soothing a crying baby", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" }
+},
+
+inconsolable: {
+  category: "mood", icon: "alert", name: "Inconsolable / high-pitched crying",
+  keywords: ["high pitched","inconsolable","won't stop crying","weak cry","whimper"],
+  summary: "A persistent, high-pitched cry that you can't settle, or a weak/quiet cry that's unusual for your baby, can be a sign of serious illness — get help now.",
+  levels: [
+    { sev: "amber", title: "GP / 111 today", items: [
+      "Cry sounds different from usual — weaker, hoarser, more whiny."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Continuous high-pitched cry you cannot settle.",
+      "Inconsolable crying combined with fever, rash, vomiting, drowsiness or floppiness."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+jitters: {
+  category: "mood", icon: "activity", name: "Jitters & trembling",
+  keywords: ["jitter","trembling","shaking","chin","tremor","quivering"],
+  summary: "Brief jitters or trembling — chin, hands or legs — are common in newborns and usually stop when you hold the limb still or give a feed.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Trembles when crying, hungry, undressed, or startled.",
+      "Stops when you hold the limb gently or feed your baby."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111", items: [
+      "Tremors that don't stop when held, or that happen while baby is calm and feeding."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Stiffening, eye-rolling, jerky movements that don't stop when you hold the limb (possible seizure).",
+      "Tremors with poor feeding, drowsiness, or low temperature."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+startle_moro: {
+  category: "mood", icon: "activity", name: "Startle reflex (Moro)",
+  keywords: ["moro","startle","jump","arms out","sudden movement"],
+  summary: "Newborns throw their arms out and then back in when startled. It's the Moro reflex — normal and disappears around 3–6 months.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Sudden arm-out then arm-in movement when startled, picked up, or laid down.",
+      "Settles with cuddling or swaddling for sleep."
+    ]},
+    { sev: "amber", title: "Speak to health visitor", items: [
+      "Startle is missing on one side, or completely absent — review at next health check."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Repeated stiffening or jerking that's not the typical startle (possible seizure)."
+    ]}
+  ],
+  source: { label: "NHS — Newborn physical examination", url: "https://www.nhs.uk/conditions/baby/newborn-screening/physical-examination/" }
+},
+
+seizures: {
+  category: "mood", icon: "bolt", name: "Possible seizure / fit",
+  keywords: ["seizure","fit","convulsion","staring","stiff","jerking"],
+  summary: "Seizures in newborns can be subtle: rhythmic jerking, sustained stiffening, eye fluttering or staring with lip-smacking. Any suspected seizure is an emergency.",
+  levels: [
+    { sev: "red", title: "Urgent — call 999 now", items: [
+      "Rhythmic jerking that doesn't stop when you gently hold the limb.",
+      "Sustained stiffening of body, with or without colour change.",
+      "Repeated eye-rolling, lip-smacking, or staring 'absences'.",
+      "After the episode: floppy, drowsy, hard to wake."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+floppy_drowsy: {
+  category: "mood", icon: "moon", name: "Floppy or unusually drowsy",
+  keywords: ["floppy","limp","drowsy","unresponsive","won't wake","lethargic"],
+  summary: "A baby who is unusually limp, hard to wake, or much less alert than usual is showing a red-flag sign and needs urgent assessment.",
+  levels: [
+    { sev: "amber", title: "GP / 111 today", items: [
+      "More sleepy than usual but still feeding, with no other symptoms — get reviewed today."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Floppy when picked up, or hard to wake.",
+      "Not responding to your voice, touch, or feeding cues.",
+      "Mottled skin, weak cry, low temperature, or grey/blue colour."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+/* ---------------- TEMPERATURE & SERIOUS ILLNESS ---------------- */
+fever: {
+  category: "illness", icon: "thermometer", name: "Fever (high temperature)",
+  keywords: ["temperature","fever","hot","37","38","39","high temp","thermometer"],
+  summary: "Normal baby temperature is 36.5–37.5°C. In a baby under 3 months, a temperature of 38°C or above is treated as urgent until proven otherwise.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "36.5–37.5°C in a well baby.",
+      "Brief mild rise after a hot bath, lots of clothes, or a warm room — recheck after 15–20 minutes of cooling down."
+    ]},
+    { sev: "amber", title: "Speak to GP / 111 today", items: [
+      "Baby ≥3 months with fever 38–38.9°C, otherwise feeding and behaving normally."
+    ]},
+    { sev: "red", title: "Urgent — call 999 / A&E", items: [
+      "Under 3 months with temperature ≥38°C — always urgent.",
+      "Any baby <6 months with temperature ≥39°C.",
+      "Fever plus mottled/blotchy skin, rapid breathing, blue lips, drowsiness, floppiness, or rash that does not fade when you press a glass on it."
+    ]}
+  ],
+  source: { label: "NHS — High temperature in babies", url: "https://www.nhs.uk/conditions/fever-in-children/" }
+},
+
+low_temp: {
+  category: "illness", icon: "thermometer", name: "Low temperature",
+  keywords: ["low temperature","cold","under 36","hypothermia"],
+  summary: "Newborns can lose heat quickly. A temperature under 36°C is a concern, especially if the baby looks unwell.",
+  levels: [
+    { sev: "amber", title: "Speak to 111 / midwife today", items: [
+      "Temperature under 36°C — try skin-to-skin and a hat, recheck in 15–20 minutes.",
+      "If still low or baby seems unwell, contact 111 / midwife the same day."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Persistent low temperature with poor feeding, drowsiness, mottled skin, or floppy.",
+      "Low temperature in a baby <3 months — treat as serious illness."
+    ]}
+  ],
+  source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" }
+},
+
+dehydration: {
+  category: "illness", icon: "droplet", name: "Dehydration signs",
+  keywords: ["dehydration","sunken fontanelle","dry mouth","no tears","not enough wet nappies","sunken eyes"],
+  summary: "Dehydration in a young baby is dangerous and progresses quickly. Look at wet nappies, soft spot, mouth, and energy together.",
+  levels: [
+    { sev: "amber", title: "Speak to 111 today", items: [
+      "Fewer wet nappies than usual, drier mouth, less interested in feeds.",
+      "Has had vomiting and/or diarrhoea."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Sunken soft spot, sunken eyes.",
+      "Very dry mouth, no tears when crying, hands and feet cold and mottled.",
+      "Drowsy, floppy, or 12+ hours since the last wet nappy."
+    ]}
+  ],
+  source: { label: "NHS — Dehydration", url: "https://www.nhs.uk/conditions/dehydration/" }
+},
+
+sepsis_warning: {
+  category: "illness", icon: "alert", name: "Possible sepsis / very unwell baby",
+  keywords: ["sepsis","very unwell","seriously ill","non-blanching rash","septicaemia","meningitis"],
+  summary: "A serious infection (sometimes called sepsis) can develop fast in newborns. Trust your instinct — if your baby looks seriously unwell, call 999 even if you're not sure why.",
+  levels: [
+    { sev: "red", title: "Urgent — call 999 now", items: [
+      "A rash that does NOT fade when pressed under a clear glass.",
+      "Mottled, blotchy, blue, very pale or grey skin.",
+      "Working hard to breathe, grunting, or pauses in breathing.",
+      "Floppy, very drowsy, hard to wake, or unresponsive.",
+      "Fit/seizure, or a high-pitched cry that won't settle.",
+      "Under 3 months and 38°C+ (or under 36°C).",
+      "Not feeding for several feeds, dry nappies, sunken soft spot."
+    ]}
+  ],
+  source: { label: "NHS — Sepsis", url: "https://www.nhs.uk/conditions/sepsis/" }
+},
+
+/* ---------------- GROWTH, SCREENING & JABS ---------------- */
+weight: {
+  category: "growth", icon: "trending-up", name: "Weight & growth",
+  keywords: ["weight","growth","losing weight","not gaining","weigh","red book","centile"],
+  summary: "Newborns lose a little weight in the first few days and are usually back to birthweight by around 2 weeks. After that, follow the red book chart — what matters is steady gain along their own line.",
+  levels: [
+    { sev: "green", title: "Usually normal", items: [
+      "Up to about 7–10% loss in the first week.",
+      "Back to birthweight by around 2 weeks.",
+      "Following their own line on the growth chart (the red book)."
+    ]},
+    { sev: "amber", title: "Speak to midwife / health visitor", items: [
+      "Weight loss > 10% of birthweight.",
+      "Not back to birthweight by 2 weeks.",
+      "Crossing growth chart lines downwards over time."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Sunken eyes, very sleepy, sunken soft spot, or very few wet nappies — severe dehydration in a newborn needs emergency assessment."
+    ]}
+  ],
+  source: { label: "NHS — Baby height & weight", url: "https://www.nhs.uk/baby/babys-development/height-weight-and-reviews/baby-height-and-weight/" }
+},
+
+newborn_screening: {
+  category: "growth", icon: "clipboard", name: "Newborn screening (heel-prick, hearing, newborn check)",
+  keywords: ["heel prick","heel-prick","newborn screening","spot test","nipe","newborn check","hearing screen","blood spot"],
+  summary: "All UK babies are offered three screens in the first weeks: a head-to-toe newborn check within 72 hours and again at 6–8 weeks; a hearing screen; and a heel-prick blood-spot test on day 5 for 9 rare conditions.",
+  levels: [
+    { sev: "green", title: "What to expect", items: [
+      "Newborn check (sometimes called NIPE): head-to-toe check including eyes, heart, hips and (in boys) testicles — within 72 hours and at 6–8 weeks.",
+      "Hearing screen: usually before discharge or by 4–5 weeks.",
+      "Heel-prick: around day 5; results within 6–8 weeks (only contacted if a follow-up is needed)."
+    ]},
+    { sev: "amber", title: "Action needed", items: [
+      "Follow up any 'inconclusive' or 'screen-positive' result promptly — most do not turn out to be a problem.",
+      "If you've missed any check, contact your midwife/health visitor."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "If you've been called in for an urgent appointment after a screening result — go as advised."
+    ]}
+  ],
+  source: { label: "NHS — Newborn screening", url: "https://www.nhs.uk/conditions/baby/newborn-screening/" }
+},
+
+vitamins_vaccines: {
+  category: "growth", icon: "syringe", name: "Vitamin K, vitamin D & first vaccines",
+  keywords: ["vitamin k","vitamin d","vaccines","immunisation","8 weeks","first jab","6 in 1","rotavirus","menb"],
+  summary: "Vitamin K is offered at birth (injection or oral) to prevent rare bleeding. Vitamin D drops are recommended for breastfed babies from birth. First vaccines are given at 8 weeks.",
+  levels: [
+    { sev: "green", title: "What to expect", items: [
+      "Vitamin K at birth — injection (single dose) or oral (3 doses).",
+      "Vitamin D 8.5–10 micrograms daily for breastfed babies; for formula-fed babies if having less than 500 ml formula a day.",
+      "8-week jabs: 6-in-1 (DTaP/IPV/Hib/HepB), rotavirus (oral), MenB."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor", items: [
+      "Missed an appointment — book a catch-up.",
+      "Mild fever or fussiness after vaccines — usual; can give infant paracetamol if MenB given."
+    ]},
+    { sev: "red", title: "Urgent — call 999", items: [
+      "Severe allergic reaction after a vaccine: swelling of face/throat, breathing difficulty, collapse.",
+      "Persistent high fever ≥39°C in a baby <3 months after a vaccine."
+    ]}
+  ],
+  source: { label: "NHS — Baby immunisations", url: "https://www.nhs.uk/vaccinations/8-week-vaccines/" }
+},
+
+/* ---------------- PARENT WELLBEING ---------------- */
+baby_blues: {
+  category: "wellbeing", icon: "cloud", name: "Baby blues & postnatal depression",
+  keywords: ["baby blues","pnd","postnatal depression","postpartum depression","low mood","tearful","anxious"],
+  summary: "Up to 8 in 10 mothers feel teary, low or anxious in the first 1–2 weeks (the 'baby blues'). Symptoms that last beyond 2 weeks, or that feel severe, may be postnatal depression — and it's treatable.",
+  levels: [
+    { sev: "green", title: "Usually settles", items: [
+      "Tearfulness, irritability and mood swings in the first 2 weeks.",
+      "Talk to your partner, family, midwife or health visitor — sleep, food and gentle daylight help."
+    ]},
+    { sev: "amber", title: "Speak to GP / health visitor / midwife", items: [
+      "Low mood, anxiety, panicky or numb feelings lasting more than 2 weeks.",
+      "Trouble bonding, persistent guilt, frightening intrusive thoughts."
+    ]},
+    { sev: "red", title: "Urgent help", items: [
+      "Thoughts of harming yourself or your baby — call 999 or go to A&E.",
+      "If you can't cope right now: call NHS 111, or Samaritans 116 123 (24/7)."
+    ]}
+  ],
+  source: { label: "NHS — Postnatal depression", url: "https://www.nhs.uk/mental-health/conditions/post-natal-depression/" }
+},
+
+coping_with_crying: {
+  category: "wellbeing", icon: "hands", name: "Coping when crying gets too much",
+  keywords: ["coping","shaking baby","stressed","frustrated","i can't cope","exhausted","abusive thoughts"],
+  summary: "It's normal to feel desperate when a baby won't settle. Putting baby down somewhere safe and taking 5 minutes is the right thing to do — never shake a baby.",
+  levels: [
+    { sev: "green", title: "Self-care steps", items: [
+      "Check the basics: feed, nappy, warmth, winding, skin-to-skin, white noise.",
+      "Step out of the room for 2–5 minutes; call a friend; take deep breaths."
+    ]},
+    { sev: "amber", title: "Get help today", items: [
+      "Tell your midwife, health visitor, GP or partner you're struggling — this isn't a weakness.",
+      "ICON helpline / Cry-sis 08451 228 669 (9am–10pm)."
+    ]},
+    { sev: "red", title: "Urgent help", items: [
+      "If you feel you might shake or hurt your baby: put them down somewhere safe (cot/Moses basket) and call 999 or 111 now.",
+      "Never shake a baby — it can cause serious brain injury or death."
+    ]}
+  ],
+  source: { label: "NHS — Soothing a crying baby", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" }
+}
+
+};
+
+/* =========================================================================
+   TRIAGE: red-flag check
+   ========================================================================= */
+/* TRIAGE_QUESTIONS — ordered RED first, then AMBER.
+   - RED  = call 999 immediately (life-threatening signs).
+   - AMBER = call NHS 111 / GP urgently today (concerning but not immediately
+     life-threatening on its own — e.g. fever ≥38°C in a <3m baby who is
+     otherwise feeding & behaving normally).
+   The walker short-circuits on the first matching answer. Because reds are
+   asked first, a "fever alone" answer can only be reached after the parent has
+   said NO to all the immediate-emergency questions. */
+const TRIAGE_QUESTIONS = [
+  // ----- RED — call 999 -----
+  { id: "breath", severity: "red",
+    text: "Is your baby having difficulty breathing — grunting on every breath, ribs pulling in, very fast breathing, or pauses longer than ~20 seconds?",
+    source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" } },
+  { id: "colour", severity: "red",
+    text: "Are your baby's lips, tongue, or face blue, dusky, very pale, or mottled / blotchy?",
+    source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" } },
+  { id: "tone", severity: "red",
+    text: "Is your baby very floppy, drowsy, hard to wake, or unresponsive?",
+    source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" } },
+  { id: "fit", severity: "red",
+    text: "Has your baby had a fit / seizure, OR a high-pitched cry that you cannot settle?",
+    source: { label: "NHS — Seizures (fits) in babies", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" } },
+  { id: "rash", severity: "red",
+    text: "Does your baby have a rash that does NOT fade when you press a clear glass against it?",
+    source: { label: "NHS — Meningitis (the 'glass test')", url: "https://www.nhs.uk/conditions/meningitis/" } },
+  { id: "vomit", severity: "red",
+    text: "Has your baby had vomit that is green, yellow, or has blood in it — OR projectile vomit after most feeds?",
+    source: { label: "NHS — Pyloric stenosis & bowel obstruction in babies", url: "https://www.nhs.uk/conditions/pyloric-stenosis/" } },
+  { id: "severe_dehyd", severity: "red",
+    text: "Does your baby have a SUNKEN soft spot AND seem very sleepy or sunken-eyed?",
+    source: { label: "NHS — Dehydration (severe signs)", url: "https://www.nhs.uk/conditions/dehydration/" } },
+  { id: "fever_unwell", severity: "red",
+    text: "Does your baby (any age) have a temperature of 38°C or above AND any of: working hard to breathe, very pale or mottled, very drowsy, rash that does not fade when you press a glass on it, or a fit?",
+    source: { label: "NHS — Fever with serious illness signs", url: "https://www.nhs.uk/conditions/fever-in-children/" } },
+
+  // ----- AMBER — call NHS 111 / GP urgently today -----
+  { id: "fever_alone", severity: "amber",
+    text: "Is your baby under 3 months old with a temperature of 38°C or above (or under 36°C), but otherwise feeding and behaving normally?",
+    source: { label: "NHS — High temperature in babies & children", url: "https://www.nhs.uk/conditions/fever-in-children/" } },
+  { id: "feed_less", severity: "amber",
+    text: "Is your baby feeding much less than usual, or unusually unsettled — but is alert with no other red-flag signs above?",
+    source: { label: "NHS — Is your baby or toddler seriously ill?", url: "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/" } },
+  { id: "fewer_nappies", severity: "amber",
+    text: "Has your baby had fewer wet nappies than usual today, or a drier mouth than usual — but is alert and feeding?",
+    source: { label: "NHS — Dehydration", url: "https://www.nhs.uk/conditions/dehydration/" } }
+];
+
+/* =========================================================================
+   RENDERING
+   ========================================================================= */
+const $ = sel => document.querySelector(sel);
+const el = (tag, props = {}, children = []) => {
+  const node = document.createElement(tag);
+  Object.entries(props).forEach(([k, v]) => {
+    if (k === "class") node.className = v;
+    else if (k === "html") node.innerHTML = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2).toLowerCase(), v);
+    else node.setAttribute(k, v);
+  });
+  (Array.isArray(children) ? children : [children]).forEach(c => {
+    if (c == null) return;
+    node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  });
+  return node;
+};
+
+function severityIcon(sev) {
+  return svgIcon(sev === "green" ? "check" : "alert", { stroke: "#fff", strokeWidth: 2.4 });
+}
+
+function renderSeverity(level) {
+  const sevClass = `sev-${level.sev}`;
+  return el("div", { class: `severity ${sevClass}` }, [
+    el("div", { class: "sev-icon", "aria-hidden": "true" }, severityIcon(level.sev)),
+    el("div", { class: "sev-body" }, [
+      el("h3", {}, level.title),
+      el("ul", {}, level.items.map(i => el("li", {}, i)))
+    ])
+  ]);
+}
+
+/* ---------- Walker: per-topic guided yes/no flow ----------
+   Builds questions from the topic's red items first, then amber items.
+   - "Yes" to any red question terminates immediately at the red outcome.
+   - "Yes" to any amber question marks amber and continues.
+   - All "No" → green (likely normal) outcome.
+*/
+function buildQuestions(topic) {
+  const reds   = (topic.levels.find(l => l.sev === "red")   || { items: [] }).items.map(it => ({ text: it, sev: "red" }));
+  const ambers = (topic.levels.find(l => l.sev === "amber") || { items: [] }).items.map(it => ({ text: it, sev: "amber" }));
+  return [...reds, ...ambers];
+}
+
+let walker = null; // { topicKey, questions, idx, hitAmber, mountId }
+
+function startWalker(topicKey, mountId) {
+  const t = TOPICS[topicKey];
+  walker = {
+    topicKey,
+    questions: buildQuestions(t),
+    idx: 0,
+    hitAmber: false,
+    mountId
+  };
+  renderWalkerStep();
+}
+
+function renderWalkerStep() {
+  if (!walker) return;
+  const t = TOPICS[walker.topicKey];
+  const mount = $("#" + walker.mountId);
+  const q = walker.questions[walker.idx];
+  const total = walker.questions.length;
+
+  // No diagnostic questions for this topic — go straight to green outcome.
+  if (total === 0) { renderWalkerOutcome("green"); return; }
+
+  const card = el("div", { class: "card walker-q" }, [
+    el("button", { class: "back-btn", type: "button", onclick: () => exitWalker() }, "← Back"),
+    el("p", { class: "small" }, [el("span", { class: "pill" }, "checking"), document.createTextNode(t.name)]),
+    el("div", { class: "walker-progress" }, [
+      el("div", { class: "bar" }, [el("span", { style: `width:${Math.round(walker.idx/total*100)}%` })]),
+      el("span", { class: "step-label" }, `Q ${walker.idx + 1} / ${total}`)
+    ]),
+    el("h3", {}, [
+      document.createTextNode("Does this apply to your baby right now?")
+    ]),
+    el("p", { style: "font-size:1rem;color:var(--ink);margin:6px 0 14px;" }, q.text),
+    el("div", { class: "walker-actions" }, [
+      el("button", { class: "yes", type: "button", onclick: () => answerWalker(true) }, "Yes"),
+      el("button", { class: "no",  type: "button", onclick: () => answerWalker(false) }, "No")
+    ]),
+    el("p", { class: "walker-meta" }, "If you're not sure, answer No and we'll keep going.")
+  ]);
+
+  mount.innerHTML = "";
+  mount.appendChild(card);
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function answerWalker(yes) {
+  const q = walker.questions[walker.idx];
+  if (yes && q.sev === "red") { renderWalkerOutcome("red"); return; }
+  if (yes && q.sev === "amber") walker.hitAmber = true;
+  walker.idx += 1;
+  if (walker.idx >= walker.questions.length) {
+    renderWalkerOutcome(walker.hitAmber ? "amber" : "green");
+  } else {
+    renderWalkerStep();
+  }
+}
+
+/* Decide the right escalation for an outcome by reading what the NHS level
+   itself says (title + items). Avoids ever recommending 999 for an outcome
+   that NHS guidance only routes to 111 / GP / health visitor. */
+function escalationFor(level) {
+  const text = ((level && level.title || "") + " " + ((level && level.items) || []).join(" ")).toLowerCase();
+  return {
+    needs999: /\b999\b|a\s*&\s*e|emergency department/.test(text),
+    needs111: /\b111\b/.test(text),
+    needsGP:  /\bgp\b|midwife|health visitor|pharmacist|doctor/.test(text)
+  };
+}
+
+function renderWalkerOutcome(sev) {
+  const t = TOPICS[walker.topicKey];
+  const mount = $("#" + walker.mountId);
+  const lvl = t.levels.find(l => l.sev === sev) || { items: [] };
+  const esc = escalationFor(lvl);
+
+  // Pick a headline + subtext that matches what NHS guidance actually says.
+  let headline, subtext;
+  if (sev === "green") {
+    headline = "Looks like usually-normal newborn behaviour";
+    subtext  = "Based on what you said, this is usually part of normal newborn behaviour. Keep an eye out — if anything changes or you stay worried, run the check again or call NHS 111.";
+  } else if (sev === "amber") {
+    headline = "Get this checked today";
+    if (esc.needs111 && esc.needsGP) {
+      subtext = "NHS guidance for what you described is to be reviewed today by your GP, midwife, health visitor — or call NHS 111.";
+    } else if (esc.needs111) {
+      subtext = "NHS guidance for what you described is to call NHS 111 today for advice.";
+    } else if (esc.needsGP) {
+      subtext = "NHS guidance for what you described is to book an appointment today with your GP, midwife or health visitor.";
+    } else {
+      subtext = "NHS guidance is to seek same-day advice from your GP, midwife, health visitor or NHS 111.";
+    }
+  } else {
+    // red
+    if (esc.needs999) {
+      headline = "Get help right now";
+      subtext  = "NHS guidance for what you described is urgent. Call 999 or take your baby to your nearest A&E now.";
+    } else if (esc.needs111 && esc.needsGP) {
+      headline = "Get this checked urgently";
+      subtext  = "NHS guidance for what you described is to call NHS 111 now, or contact your GP, midwife or health visitor urgently today.";
+    } else if (esc.needs111) {
+      headline = "Get this checked urgently";
+      subtext  = "NHS guidance for what you described is to call NHS 111 now for urgent advice.";
+    } else if (esc.needsGP) {
+      headline = "Get this checked urgently";
+      subtext  = "NHS guidance for what you described is to contact your GP / midwife / health visitor urgently today.";
+    } else {
+      headline = "Get this checked urgently";
+      subtext  = "NHS guidance is to seek urgent advice. If you can't reach a clinician, call NHS 111.";
+    }
+  }
+
+  // Build the contact-action row honestly — only include 999 if the level says so.
+  const actions = el("div", { class: "outcome-actions" });
+  if (sev === "red" && esc.needs999) {
+    actions.appendChild(el("a", { class: "btn-secondary", href: "tel:999" }, "Call 999"));
+  }
+  if (sev === "amber" || sev === "red") {
+    actions.appendChild(el("a", { class: "btn-secondary", href: "tel:111" }, "Call NHS 111"));
+    actions.appendChild(el("a", { class: "btn-secondary", href: "https://111.nhs.uk/", target: "_blank", rel: "noopener" }, "NHS 111 online"));
+  }
+
+  const outcome = el("div", { class: "card" }, [
+    el("button", { class: "back-btn", type: "button", onclick: () => exitWalker() }, "← Back to topics"),
+    el("p", { class: "small" }, [el("span", { class: "pill" }, "result"), document.createTextNode(t.name)]),
+    el("div", { class: `severity sev-${sev}` }, [
+      el("div", { class: "sev-icon", "aria-hidden": "true" }, severityIcon(sev)),
+      el("div", { class: "sev-body" }, [
+        el("h3", {}, headline),
+        el("p", {}, subtext)
+      ])
+    ]),
+    (lvl.items && lvl.items.length) ? el("div", {}, [
+      el("h3", { style: "margin:14px 0 6px;font-size:1rem;" }, sev === "green" ? "What's normal & self-care" : sev === "amber" ? "What to look for & do today" : "Right now"),
+      el("ul", {}, lvl.items.map(i => el("li", {}, i)))
+    ]) : null,
+    el("h3", { style: "margin:16px 0 4px;font-size:1rem;" }, "Read full NHS guidance"),
+    el("a", { class: "nhs-link", href: t.source.url, target: "_blank", rel: "noopener" }, t.source.label),
+    (actions.children.length ? actions : null),
+    el("div", { class: "outcome-actions" }, [
+      el("button", { class: "btn-primary",   type: "button", onclick: () => startWalker(walker.topicKey, walker.mountId) }, "Start over"),
+      el("button", { class: "btn-secondary", type: "button", onclick: () => exitWalker() }, "Choose another topic")
+    ])
+  ]);
+
+  mount.innerHTML = "";
+  mount.appendChild(outcome);
+  outcome.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function exitWalker() {
+  if (!walker) return;
+  const mount = $("#" + walker.mountId);
+  if (mount) mount.innerHTML = "";
+  walker = null;
+}
+
+/* Public entry: kick off a walker from a topic card click. */
+function renderTopic(key) {
+  startWalker(key, "topicDetail");
+}
+
+function renderTopicCard(key) {
+  const t = TOPICS[key];
+  return el("button", { class: "topic-card", type: "button", onclick: () => renderTopic(key) }, [
+    el("span", { class: "topic-icon", "aria-hidden": "true" }, svgIcon(t.icon, { strokeWidth: 1.8 })),
+    el("div", { class: "topic-name" }, t.name)
+  ]);
+}
+
+function renderCategoryGrid(filter = "") {
+  const container = $("#topicGrid");
+  container.innerHTML = "";
+  const q = (filter || "").toLowerCase().trim();
+  let total = 0;
+  CATEGORIES.forEach(cat => {
+    const inCat = Object.entries(TOPICS).filter(([k, t]) => t.category === cat.id);
+    const matches = q ? inCat.filter(([k, t]) =>
+      t.name.toLowerCase().includes(q) ||
+      (t.summary || "").toLowerCase().includes(q) ||
+      t.keywords.some(kw => kw.includes(q) || q.includes(kw))
+    ) : inCat;
+    if (!matches.length) return;
+    // <details open> so each section can be collapsed individually; default open.
+    const block = el("details", { class: "category-block", open: "" });
+    const summary = el("summary", { class: "category-head" }, [
+      el("span", { class: "cat-icon", "aria-hidden": "true" }, svgIcon(cat.icon, { strokeWidth: 1.8 })),
+      el("span", { class: "cat-name" }, cat.name),
+      el("span", { class: "cat-count" }, `${matches.length} topic${matches.length === 1 ? "" : "s"}`),
+      el("span", { class: "cat-chevron", "aria-hidden": "true" })
+    ]);
+    block.appendChild(summary);
+    const grid = el("div", { class: "topic-grid" });
+    matches.forEach(([k]) => grid.appendChild(renderTopicCard(k)));
+    block.appendChild(grid);
+    container.appendChild(block);
+    total += matches.length;
+  });
+  if (total === 0) {
+    container.appendChild(el("p", { class: "small" }, "No topics match that filter. Try a different word."));
+  }
+}
+
+/* ---------- Search / Ask ---------- */
+function searchTopics(query) {
+  const q = (query || "").toLowerCase().trim();
+  if (!q) return [];
+  const scored = Object.entries(TOPICS).map(([key, t]) => {
+    let score = 0;
+    if (t.name.toLowerCase().includes(q)) score += 4;
+    if ((t.summary || "").toLowerCase().includes(q)) score += 2;
+    t.keywords.forEach(k => {
+      if (q.includes(k)) score += 5;
+      if (k.includes(q) && q.length > 2) score += 2;
+    });
+    t.levels.forEach(lv => lv.items.forEach(it => {
+      if (it.toLowerCase().includes(q)) score += 1;
+    }));
+    return { key, t, score };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+  return scored;
+}
+
+/* Render an Ask result either from a free-text query (matches via searchTopics)
+   or directly for a specific topic key (used when the user clicks a related
+   topic card). When forcedKey is given, related topics are derived from any
+   prior search results so the parent can keep exploring. */
+function renderAskResult(query, forcedKey, otherMatches) {
+  const out = $("#askResult");
+  out.innerHTML = "";
+
+  let top, related;
+  if (forcedKey && TOPICS[forcedKey]) {
+    top = { key: forcedKey, t: TOPICS[forcedKey] };
+    related = (otherMatches || []).filter(m => m.key !== forcedKey);
+  } else {
+    const matches = searchTopics(query);
+    if (matches.length === 0) {
+      out.appendChild(el("div", { class: "card" }, [
+        el("h2", {}, "I'm not sure about that one"),
+        el("p", {}, "Try the Topics tab, or rephrase using simple words like 'crying', 'sick', 'rash', 'temperature', 'snuffly'."),
+        el("p", { class: "small" }, "If you're worried right now, run the Red-flag check or call NHS 111.")
+      ]));
+      return;
+    }
+    top = matches[0];
+    related = matches.slice(1, 8);
+  }
+
+  // Confirmation card + start walker for the chosen topic
+  const intro = el("div", { class: "card" }, [
+    el("p", { class: "small" }, [
+      el("span", { class: "pill" }, "best match"),
+      document.createTextNode(query ? `for "${query}"` : "showing")
+    ]),
+    el("h2", { style: "display:flex;align-items:center;gap:8px;" }, [
+      el("span", { class: "topic-icon", "aria-hidden": "true" }, svgIcon(top.t.icon, { strokeWidth: 1.8 })),
+      document.createTextNode(top.t.name)
+    ]),
+    el("p", {}, top.t.summary),
+    el("p", { class: "small" }, "We'll ask a few quick yes/no questions and then give you NHS-linked advice.")
+  ]);
+  out.appendChild(intro);
+  out.appendChild(el("div", { id: "askWalker" }));
+  startWalker(top.key, "askWalker");
+
+  // Related topics — clicking re-renders this Ask view for that topic
+  if (related && related.length) {
+    const wrap = el("div", { class: "card" }, [
+      el("h2", {}, "Or check a related topic"),
+      el("p", { class: "small" }, "These also matched your description.")
+    ]);
+    const grid = el("div", { class: "topic-grid" });
+    related.forEach(m => {
+      grid.appendChild(
+        el("button", {
+          class: "topic-card", type: "button",
+          onclick: () => {
+            // Re-render the Ask view for the chosen topic; pass the existing
+            // related list so the parent can keep clicking through.
+            renderAskResult(query, m.key, [top, ...related]);
+            // After repaint, scroll the new walker into view.
+            requestAnimationFrame(() => {
+              const w = document.getElementById("askWalker");
+              if (w && w.firstElementChild) w.firstElementChild.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }
+        }, [
+          el("span", { class: "topic-icon", "aria-hidden": "true" }, svgIcon(m.t.icon, { strokeWidth: 1.8 })),
+          el("div", { class: "topic-name" }, m.t.name)
+        ])
+      );
+    });
+    wrap.appendChild(grid);
+    out.appendChild(wrap);
+  }
+}
+
+function renderQuickChips() {
+  const chips = [
+    // Skin, head & body
+    "yellow skin", "milia", "cradle cap", "nappy rash", "eczema",
+    "heat rash", "soft spot", "blue hands", "umbilical", "cord stump",
+    // Feeding & tummy
+    "breastfeeding", "formula", "tongue tie", "reflux", "spitting up",
+    "colic", "diarrhoea", "projectile vomit",
+    // Nappies
+    "first poo", "wet nappies", "blood in nappy",
+    // Breathing & sleep
+    "snuffly nose", "fast breathing", "cough", "pauses breathing", "safe sleep",
+    // Eyes, ears & mouth
+    "sticky eyes", "squint", "hearing", "white tongue",
+    // Mood & movement
+    "crying a lot", "high-pitched cry", "jittery", "floppy",
+    // Illness
+    "temperature 38", "low temperature", "dehydration", "weight loss",
+    // Growth & wellbeing
+    "heel prick", "baby blues"
+  ];
+  const wrap = $("#quickChips");
+  wrap.innerHTML = "";
+  chips.forEach(c => {
+    wrap.appendChild(el("button", {
+      class: "chip", type: "button",
+      onclick: () => { $("#askInput").value = c; renderAskResult(c); }
+    }, c));
+  });
+}
+
+/* ---------- Triage ---------- */
+let triageState = { idx: 0, matched: null };  // matched = the question that fired the outcome (or null = green)
+function startTriage() {
+  triageState = { idx: 0, matched: null };
+  renderTriage();
+}
+function renderTriage() {
+  const stage = $("#triageStage");
+  stage.innerHTML = "";
+  const q = TRIAGE_QUESTIONS[triageState.idx];
+  if (!q) {
+    const matched = triageState.matched;
+    const sev = matched ? matched.severity : null;
+
+    if (sev === "red") {
+      stage.appendChild(el("div", { class: "severity sev-red" }, [
+        el("div", { class: "sev-icon", "aria-hidden": "true" }, severityIcon("red")),
+        el("div", { class: "sev-body" }, [
+          el("h3", {}, "Get help right now — call 999"),
+          el("p", {}, "Based on your answer, your baby has a sign that needs immediate emergency assessment. Call 999 or take your baby to the nearest A&E. Keep your baby warm, lie them on their side if vomiting, and don't give food or drink unless told to.")
+        ])
+      ]));
+      stage.appendChild(el("div", { class: "outcome-actions" }, [
+        el("a", { class: "btn-secondary", href: "tel:999" }, "Call 999"),
+        el("a", { class: "btn-secondary", href: "tel:111" }, "Call NHS 111"),
+        el("a", { class: "btn-secondary", href: "https://111.nhs.uk/", target: "_blank", rel: "noopener" }, "NHS 111 online")
+      ]));
+    } else if (sev === "amber") {
+      stage.appendChild(el("div", { class: "severity sev-amber" }, [
+        el("div", { class: "sev-icon", "aria-hidden": "true" }, severityIcon("amber")),
+        el("div", { class: "sev-body" }, [
+          el("h3", {}, "Get this checked urgently — call NHS 111 or your GP today"),
+          el("p", {}, "Based on your answer, your baby needs urgent same-day assessment. Call NHS 111 now, or contact your GP, midwife or health visitor today. If anything changes — breathing difficulty, blue lips, very floppy, fit, rash that does not fade when you press a glass on it — call 999 immediately.")
+        ])
+      ]));
+      stage.appendChild(el("div", { class: "outcome-actions" }, [
+        el("a", { class: "btn-secondary", href: "tel:111" }, "Call NHS 111"),
+        el("a", { class: "btn-secondary", href: "https://111.nhs.uk/", target: "_blank", rel: "noopener" }, "NHS 111 online")
+      ]));
+    } else {
+      stage.appendChild(el("div", { class: "severity sev-green" }, [
+        el("div", { class: "sev-icon", "aria-hidden": "true" }, severityIcon("green")),
+        el("div", { class: "sev-body" }, [
+          el("h3", {}, "No urgent red flags right now"),
+          el("p", {}, "Based on your answers, your baby is showing usually-normal newborn behaviour right now. If you remain worried — trust your instinct. Call NHS 111, your GP, or your midwife/health visitor for advice. Recheck if anything changes.")
+        ])
+      ]));
+    }
+
+    // Matched-question NHS guidance link (red and amber only)
+    if (matched && matched.source) {
+      stage.appendChild(el("h3", { style: "margin:18px 0 4px;font-size:1rem;" }, sev === "red" ? "Why this is urgent" : "Why this needs same-day review"));
+      stage.appendChild(el("p", { class: "small", style: "margin-bottom:8px;" }, "You said yes to: " + matched.text));
+      stage.appendChild(el("a", {
+        class: "nhs-link",
+        href: matched.source.url,
+        target: "_blank",
+        rel: "noopener"
+      }, matched.source.label));
+    }
+    stage.appendChild(el("div", { class: "actions" }, [
+      el("button", { class: "btn-primary", type: "button", onclick: startTriage }, "Start over"),
+      el("button", { class: "btn-secondary", type: "button", onclick: () => switchTab("topics") }, "Browse topics")
+    ]));
+    return;
+  }
+  const card = el("div", { class: "triage-q" }, [
+    el("p", { class: "small" }, `Question ${triageState.idx + 1} of ${TRIAGE_QUESTIONS.length}`),
+    el("h3", {}, q.text),
+    el("div", { class: "triage-options" }, [
+      el("button", { class: "yes", type: "button", onclick: () => answerTriage(true) }, "Yes"),
+      el("button", { class: "no",  type: "button", onclick: () => answerTriage(false) }, "No")
+    ])
+  ]);
+  stage.appendChild(card);
+}
+function answerTriage(yes) {
+  const q = TRIAGE_QUESTIONS[triageState.idx];
+  if (yes && (q.severity === "red" || q.severity === "amber")) {
+    // First-match-wins. Reds are asked first so a yes here means there's no
+    // red flag earlier in the list, which is what we want for amber outcomes.
+    triageState.matched = q;
+    triageState.idx = TRIAGE_QUESTIONS.length;
+  } else {
+    triageState.idx += 1;
+  }
+  renderTriage();
+}
+
+/* ---------- Tabs ---------- */
+function switchTab(name) {
+  document.querySelectorAll(".topnav button").forEach(b => {
+    b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false");
+  });
+  document.querySelectorAll(".panel").forEach(p => {
+    p.classList.toggle("active", p.id === `panel-${name}`);
+  });
+  if (name === "triage") startTriage();
+  if (name === "topics") {
+    $("#topicDetail").innerHTML = "";
+    renderCategoryGrid($("#topicFilter").value || "");
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- Init ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".topnav button").forEach(b => {
+    b.addEventListener("click", () => switchTab(b.dataset.tab));
+  });
+  $("#askBtn").addEventListener("click", () => renderAskResult($("#askInput").value));
+  $("#askInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") renderAskResult($("#askInput").value);
+  });
+  $("#topicFilter").addEventListener("input", (e) => renderCategoryGrid(e.target.value));
+  renderCategoryGrid();
+  renderQuickChips();
+});
+</script>
+</body>
+</html>
